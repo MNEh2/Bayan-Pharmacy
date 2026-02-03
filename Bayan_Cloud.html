@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <title>Bayan | Cloud Connected System</title>
+    <style>
+        :root { --main: #1a3c5a; --bg: #f0f4f8; --accent: #3498db; --success: #27ae60; --white: #ffffff; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); margin: 0; color: #333; }
+        
+        .container { max-width: 900px; margin: 40px auto; padding: 20px; }
+        .view { display: none; background: var(--white); border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); overflow: hidden; }
+        .view.active { display: block; animation: fadeIn 0.4s ease; }
+
+        /* Dashboard View */
+        .header { background: var(--main); color: white; padding: 25px; text-align: center; }
+        .search-area { padding: 20px; border-bottom: 1px solid #eee; }
+        .search-box { width: 100%; padding: 15px; border: 2px solid #dfe6e9; border-radius: 10px; font-size: 16px; outline: none; box-sizing: border-box; }
+        
+        .patient-list-item { 
+            display: flex; justify-content: space-between; align-items: center; 
+            padding: 15px 20px; border-bottom: 1px solid #f0f0f0; cursor: pointer; transition: 0.2s;
+        }
+        .patient-list-item:hover { background: #f8fbff; }
+        .patient-list-item:last-child { border-bottom: none; }
+
+        /* Profile View */
+        .profile-header { background: var(--main); color: white; padding: 40px 30px; position: relative; }
+        .btn-back { position: absolute; top: 20px; left: 20px; background: rgba(255,255,255,0.2); color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
+        
+        .med-card { 
+            display: flex; justify-content: space-between; align-items: center; 
+            background: #f9fafb; padding: 15px; border-radius: 10px; 
+            margin-bottom: 12px; border-left: 5px solid var(--accent);
+        }
+        .btn-print { background: var(--success); color: white; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-size: 13px; font-weight: bold; }
+
+        .loading-screen { text-align: center; padding: 50px; font-size: 18px; color: var(--main); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="loading" class="loading-screen">
+        <p>🔄 Loading Patient Database...</p>
+    </div>
+
+    <div id="listView" class="view">
+        <div class="header">
+            <h2 style="margin:0;">BAYAN | Pharmacy Portal</h2>
+            <small>Cloud-Synced Records</small>
+        </div>
+        <div class="search-area">
+            <input type="text" id="searchInput" class="search-box" onkeyup="filterPatients()" placeholder="Search by MRN or Name...">
+        </div>
+        <div id="listContent"></div>
+    </div>
+
+    <div id="profileView" class="view">
+        <div class="profile-header">
+            <button class="btn-back" onclick="showList()">← Back</button>
+            <h1 id="profName" style="margin:0;">---</h1>
+            <p id="profInfo" style="margin:10px 0 0; opacity:0.8;"></p>
+        </div>
+        <div style="padding: 30px;">
+            <h3 style="color: var(--main); margin-bottom: 20px;">Active Prescriptions</h3>
+            <div id="profMeds"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ⚠️ استبدل هذا الرابط برابط الـ CSV الخاص بك من قوقل شيت
+    const sheetURL = 'https://docs.google.com/spreadsheets/d/1pOYVIrLF3lRW51vQgR918ROjOQFfacQX-r42VoV8rlQ/edit?usp=sharing'; 
+
+    let patients = [];
+
+    async function fetchData() {
+    try {
+        const response = await fetch(sheetURL);
+        const buffer = await response.arrayBuffer();
+        const decoder = new TextDecoder('utf-8'); // التأكد من استخدام ترميز utf-8
+        const data = decoder.decode(buffer);
+        
+        const rows = data.split(/\r?\n/).slice(1); 
+        patients = rows.map(row => {
+            // تحسين معالجة الفواصل داخل الخلية الواحدة
+            const cols = row.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+            if (cols.length < 4) return null;
+            
+            return {
+                id: cols[0].replace(/["']/g, "").trim(),
+                name: cols[1].replace(/["']/g, "").trim(),
+                nat: cols[2].replace(/["']/g, "").trim(),
+                meds: cols[3].replace(/["']/g, "").trim().split(';')
+            };
+        }).filter(p => p !== null && p.id !== "");
+
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('listView').classList.add('active');
+        renderList();
+    } catch (error) {
+        document.getElementById('loading').innerHTML = "❌ Connection Error";
+        console.error(error);
+    }
+}
+
+    function renderList() {
+        const list = document.getElementById('listContent');
+        list.innerHTML = patients.map(p => `
+            <div class="patient-list-item" onclick="openProfile('${p.id}')">
+                <div>
+                    <strong>${p.name}</strong><br>
+                    <small style="color:#777">${p.nat}</small>
+                </div>
+                <span style="font-family:monospace; font-weight:bold; color:var(--accent);">#${p.id}</span>
+            </div>
+        `).join('');
+    }
+
+    function openProfile(id) {
+        const p = patients.find(patient => patient.id === id);
+        document.getElementById('profName').innerText = p.name;
+        document.getElementById('profInfo').innerText = `File Number: ${p.id} | Nationality: ${p.nat}`;
+        
+        document.getElementById('profMeds').innerHTML = p.meds.map(m => `
+            <div class="med-card">
+                <span style="font-weight:bold; color:var(--main);">${m.trim()}</span>
+                <a href="label_maker.html?name=${encodeURIComponent(p.name)}&med=${encodeURIComponent(m.trim())}&file=${p.id}" class="btn-print">
+                    PRINT LABEL
+                </a>
+            </div>
+        `).join('');
+
+        document.getElementById('listView').classList.remove('active');
+        document.getElementById('profileView').classList.add('active');
+    }
+
+    function showList() {
+        document.getElementById('profileView').classList.remove('active');
+        document.getElementById('listView').classList.add('active');
+    }
+
+    function filterPatients() {
+        let input = document.getElementById("searchInput").value.toUpperCase();
+        document.querySelectorAll(".patient-list-item").forEach(item => {
+            item.style.display = item.textContent.toUpperCase().includes(input) ? "" : "none";
+        });
+    }
+
+    window.onload = fetchData;
+</script>
+</body>
+</html>

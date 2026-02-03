@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bayan | Pharmacy Portal</title>
+    <style>
+        :root { --main: #1a3c5a; --bg: #f0f4f8; --accent: #3498db; --white: #ffffff; --text: #2c3e50; }
+        
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); margin: 0; padding: 20px; color: var(--text); }
+        
+        .container { max-width: 800px; margin: auto; background: var(--white); border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); overflow: hidden; }
+        
+        .header { background: var(--main); color: white; padding: 25px; text-align: center; }
+        .header h2 { margin: 0; letter-spacing: 1px; }
+
+        .search-area { 
+            padding: 25px; 
+            border-bottom: 1px solid #eee; 
+            background: #fafafa; 
+        }
+        
+        .search-box { 
+            width: 100%; 
+            padding: 15px 20px; 
+            border: 2px solid #e0e0e0; 
+            border-radius: 12px; 
+            font-size: 16px; 
+            outline: none; 
+            box-sizing: border-box;
+            transition: all 0.3s ease;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .search-box:focus { 
+            border-color: var(--accent); 
+            box-shadow: 0 0 10px rgba(52, 152, 219, 0.15);
+            background: #fff;
+        }
+
+        #status { font-size: 13px; color: #7f8c8d; margin-top: 12px; font-weight: 500; }
+
+        .patient-card { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            padding: 18px 25px; 
+            border-bottom: 1px solid #f0f0f0; 
+            cursor: pointer; 
+            transition: 0.2s;
+        }
+        .patient-card:hover { background: #f4f9ff; }
+        .patient-name { font-weight: bold; color: var(--main); font-size: 17px; }
+        .patient-id { color: var(--accent); font-weight: bold; font-family: 'Courier New', monospace; background: #ebf5fb; padding: 4px 10px; border-radius: 6px; }
+
+        .view { display: none; animation: fadeIn 0.3s ease; }
+        .view.active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        .profile-header { background: var(--main); color: white; padding: 30px; position: relative; }
+        .btn-back { position: absolute; top: 20px; right: 20px; background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .btn-back:hover { background: rgba(255,255,255,0.3); }
+
+        .med-item { 
+            background: #fff; 
+            padding: 15px; 
+            margin: 12px 0; 
+            border-radius: 10px; 
+            border: 1px solid #eee;
+            border-left: 6px solid var(--accent); 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+        }
+        
+        .btn-print { 
+            background: #27ae60; 
+            color: white; 
+            padding: 10px 18px; 
+            border-radius: 8px; 
+            text-decoration: none; 
+            font-size: 13px; 
+            font-weight: bold;
+            transition: 0.3s;
+            border: none;
+            cursor: pointer;
+            display: inline-block;
+        }
+        .btn-print:hover { background: #219150; transform: scale(1.05); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="listView" class="view active">
+        <div class="header"><h2>BAYAN | Pharmacy Portal</h2></div>
+        <div class="search-area">
+            <input type="text" id="searchInput" class="search-box" onkeyup="filterPatients()" placeholder="🔍 Search by Name or MRN (File Number)...">
+            <div id="status">Connecting to Database...</div>
+        </div>
+        <div id="listContent"></div>
+    </div>
+
+    <div id="profileView" class="view">
+        <div class="profile-header">
+            <button class="btn-back" onclick="showList()">✕ Close</button>
+            <h2 id="pName"></h2>
+            <p id="pID" style="margin:8px 0 0; opacity:0.9; font-size: 14px;"></p>
+        </div>
+        <div id="pMeds" style="padding:25px;"></div>
+    </div>
+</div>
+
+<script>
+    const sheetURL = 'https://docs.google.com/spreadsheets/d/1pOYVIrLF3lRW51vQgR918ROjOQFfacQX-r42VoV8rlQ/gviz/tq?tqx=out:csv'; 
+
+    let patients = [];
+
+    async function loadData() {
+        try {
+            const response = await fetch(sheetURL);
+            const text = await response.text();
+            const rows = text.split('\n');
+            
+            patients = rows.map(row => {
+                const cols = row.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+                if (cols.length < 2 || cols[1].includes('{')) return null; 
+                return {
+                    id: cols[0].replace(/"/g, '').trim(),
+                    name: cols[1].replace(/"/g, '').trim(),
+                    nat: cols[2]?.replace(/"/g, '').trim() || '',
+                    meds: cols[3]?.replace(/"/g, '').trim().split(';') || []
+                };
+            }).filter(p => p !== null && p.id !== "id" && p.name !== "");
+
+            renderList(patients);
+            document.getElementById('status').innerText = `Total: ${patients.length} Active Patients`;
+        } catch (e) {
+            document.getElementById('status').innerText = "❌ Database Connection Error!";
+        }
+    }
+
+    function renderList(data) {
+        document.getElementById('listContent').innerHTML = data.map(p => `
+            <div class="patient-card" onclick="openProfile('${p.id}')">
+                <div>
+                    <span class="patient-name">${p.name}</span><br>
+                    <small style="color:#7f8c8d">${p.nat}</small>
+                </div>
+                <span class="patient-id">#${p.id}</span>
+            </div>
+        `).join('');
+    }
+
+    function filterPatients() {
+        const query = document.getElementById('searchInput').value.toUpperCase();
+        const filtered = patients.filter(p => p.name.toUpperCase().includes(query) || p.id.includes(query));
+        renderList(filtered);
+    }
+
+    // الدالة المعدلة لحفظ البيانات قبل الانتقال
+    function goToPrinter(name, med, file) {
+        // حفظ البيانات في ذاكرة المتصفح ليقرأها كود الـ Label Maker
+        localStorage.setItem('selectedPatientName', name);
+        localStorage.setItem('selectedMedName', med);
+        localStorage.setItem('selectedFileNo', file);
+        
+        // الانتقال لصفحة الملصق
+        window.location.href = "label_maker.html";
+    }
+
+    function openProfile(id) {
+        const p = patients.find(x => x.id === id);
+        document.getElementById('pName').innerText = p.name;
+        document.getElementById('pID').innerText = "Medical File No: " + p.id;
+        document.getElementById('pMeds').innerHTML = p.meds.map(m => `
+            <div class="med-item">
+                <span style="font-weight:500;">${m}</span>
+                <button onclick="goToPrinter('${p.name.replace(/'/g, "\\'")}', '${m.replace(/'/g, "\\'")}', '${p.id}')" class="btn-print">
+                    PRINT LABEL
+                </button>
+            </div>
+        `).join('');
+        document.getElementById('listView').classList.remove('active');
+        document.getElementById('profileView').classList.add('active');
+    }
+
+    function showList() {
+        document.getElementById('profileView').classList.remove('active');
+        document.getElementById('listView').classList.add('active');
+    }
+
+    window.onload = loadData;
+</script>
+</body>
+</html>

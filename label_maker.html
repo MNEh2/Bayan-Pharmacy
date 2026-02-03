@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>Bayan Smart Label</title>
+    <style>
+        :root { --main: #1a3c5a; --accent: #2ecc71; --bg: #f0f2f5; --danger: #e74c3c; }
+        body { font-family: sans-serif; background: var(--bg); display: flex; justify-content: center; padding: 20px; margin: 0; }
+        .app-container { background: white; width: 500px; padding: 25px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .header { text-align: center; color: var(--main); border-bottom: 2px solid #eee; margin-bottom: 20px; }
+        .input-group { margin-bottom: 15px; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; margin-top: 5px; box-sizing: border-box; }
+        .section-title { font-size: 14px; font-weight: bold; color: var(--main); margin: 15px 0 5px; display: block; }
+        .icon-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+        .opt-btn { padding: 8px; border: 1px solid #ddd; background: #fff; border-radius: 8px; cursor: pointer; text-align: center; font-size: 12px; transition: 0.2s; }
+        .opt-btn.active { background: var(--main); color: white; border-color: var(--main); }
+        .opt-btn.danger.active { background: var(--danger); border-color: var(--danger); }
+        .btn-ready { width: 100%; padding: 15px; background: var(--main); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 20px; }
+        
+        /* Modal Style */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-box { background: white; padding: 20px; border-radius: 12px; width: auto; text-align: center; }
+
+        /* التصميم الدقيق للملصق - تم تعديل الحسابات هنا */
+        .smart-label { 
+            width: 80mm; 
+            height: 50mm; 
+            border: 1px solid #333; 
+            background: #fff; 
+            text-align: left; 
+            direction: ltr; 
+            font-family: Arial, sans-serif; 
+            color: #000; 
+            margin: 0 auto;
+            overflow: hidden;
+            box-sizing: border-box; /* لضمان أن الحدود والبادينج لا تزيد الحجم */
+            position: relative;
+            padding: 0;
+        }
+        .label-header { background: var(--main); color: white; padding: 4px; text-align: center; font-size: 14px; font-weight: bold; }
+        .label-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .label-table td { border: 0.5pt solid #000; padding: 4px; font-size: 10px; vertical-align: top; overflow: hidden; }
+        .field-name { font-weight: bold; font-size: 8px; display: block; border-bottom: 0.5px solid #ccc; margin-bottom: 1px; color: #555; text-transform: uppercase; }
+        .icons-container { font-size: 18px; margin-top: 3px; display: flex; gap: 4px; }
+
+        /* إعدادات الطباعة النهائية */
+        @media print {
+            @page { 
+                size: 80mm 50mm; 
+                margin: 0; 
+            }
+            body { padding: 0; margin: 0; background: white; }
+            .app-container, #langSelect, .btn-ready, button { display: none !important; }
+            .modal-overlay { display: block !important; position: absolute; top: 0; left: 0; background: none; }
+            .modal-box { border: none; padding: 0; margin: 0; }
+            .smart-label { 
+                border: none !important; 
+                width: 80mm !important; 
+                height: 50mm !important;
+                position: absolute;
+                top: 0;
+                left: 0;
+            }
+            .label-header { background: #000 !important; color: #fff !important; -webkit-print-color-adjust: exact; }
+            .label-table td { border: 0.5pt solid #000 !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="header"><h2>بيان | BAYAN</h2><p>Smart Medication Labeling</p></div>
+    
+    <div class="input-group">
+        <label>Patient Name</label>
+        <input type="text" id="patientName" placeholder="e.g. Aishah Eida">
+    </div>
+
+    <div class="input-group">
+        <label>MRN (File No)</label>
+        <input type="text" id="fileNo" placeholder="e.g. 100234">
+    </div>
+
+    <div class="input-group">
+        <label>Drug Name</label>
+        <input type="text" id="medName" placeholder="e.g. Amlodipine">
+    </div>
+
+    <span class="section-title">Frequency</span>
+    <div class="icon-grid" id="freqGroup">
+        <div class="opt-btn" onclick="selectOnly(this, 'freq', 'Once daily', '1️⃣')">1 Time</div>
+        <div class="opt-btn" onclick="selectOnly(this, 'freq', 'Twice daily', '2️⃣')">2 Times</div>
+        <div class="opt-btn" onclick="selectOnly(this, 'freq', '3 Times daily', '3️⃣')">3 Times</div>
+        <div class="opt-btn" onclick="selectOnly(this, 'freq', '4 Times daily', '4️⃣')">4 Times</div>
+    </div>
+
+    <span class="section-title">Timing</span>
+    <div class="icon-grid" id="timeGroup">
+        <div class="opt-btn" onclick="toggleBtn(this, 'Morning', '☀️')">Morning</div>
+        <div class="opt-btn" onclick="toggleBtn(this, 'Evening', '🌙')">Evening</div>
+        <div class="opt-btn" onclick="toggleBtn(this, 'Before Sleep', '🛌')">Before Sleep</div>
+        <div class="opt-btn" onclick="toggleBtn(this, 'After Waking', '🌅')">After Waking</div>
+    </div>
+
+    <span class="section-title">Food</span>
+    <div class="icon-grid" id="foodGroup">
+        <div class="opt-btn" onclick="selectOnly(this, 'food', 'Before food', '🍽️⏳')">Before Food</div>
+        <div class="opt-btn" onclick="selectOnly(this, 'food', 'After food', '🍽️✅')">After Food</div>
+        <div class="opt-btn" onclick="selectOnly(this, 'food', 'With food', '🍲')">With Food</div>
+    </div>
+
+    <span class="section-title">Warnings</span>
+    <div class="icon-grid">
+        <div class="opt-btn danger" onclick="toggleBtn(this, 'May cause Allergy', '⚠️')">Allergy⚠️</div>
+    </div>
+
+    <button class="btn-ready" onclick="showModal()">Generate Label</button>
+</div>
+
+<div class="modal-overlay" id="modal">
+    <div class="modal-box">
+        <select id="langSelect" onchange="updateTranslation()" style="margin-bottom: 10px; width: 80mm;">
+            <option value="ar">العربية (Arabic)</option>
+            <option value="ko">الكورية (한국어)</option>
+            <option value="zh">الصينية (中文)</option>
+            <option value="ur">الأوردو (اردو)</option>
+            <option value="id">الإندونيسية (Bahasa)</option>
+        </select>
+
+        <div class="smart-label" id="labelOutput">
+            <div class="label-header">BAYAN | بيـان</div>
+            <table class="label-table">
+                <tr>
+                    <td width="60%"><span class="field-name" id="lbl_pName">Patient Name</span><span id="pName" style="font-weight: bold; font-size: 11px;"></span></td>
+                    <td><span class="field-name" id="lbl_fileNo">File No</span><span id="dispFile" style="font-weight: bold;"></span></td>
+                </tr>
+                <tr>
+                    <td><span class="field-name" id="lbl_loc">Location</span>Adult Clinic</td>
+                    <td><span class="field-name" id="lbl_date">Date</span><span id="dispDate"></span></td>
+                </tr>
+                <tr>
+                    <td colspan="2" style="padding: 6px;"><span class="field-name" id="lbl_drug">Drug Name</span><strong id="mName" style="font-size: 13px;"></strong></td>
+                </tr>
+                <tr>
+                    <td colspan="2" style="height: 20mm; vertical-align: top;">
+                        <span class="field-name" id="lbl_inst">Instructions</span>
+                        <div id="engInst" style="font-weight: bold; font-size: 11px; margin-bottom: 2px;"></div>
+                        <div id="transInst" style="color: #000; font-size: 11px; font-weight: bold; line-height: 1.2;"></div>
+                        <div class="icons-container" id="labelIcons"></div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <button class="btn-ready" style="background: var(--accent); width: 80mm;" onclick="window.print()">Print (طباعة)</button>
+        <br>
+        <button onclick="hideModal()" style="margin-top:10px; background:none; border:none; color:red; cursor:pointer;">Cancel</button>
+    </div>
+</div>
+
+<script>
+    // عند تحميل الصفحة، اسحب البيانات من localStorage (التي أرسلتها صفحة البوابة)
+    window.onload = function() {
+        const storedName = localStorage.getItem('selectedPatientName');
+        const storedMed = localStorage.getItem('selectedMedName');
+        const storedFile = localStorage.getItem('selectedFileNo');
+
+        if(storedName) document.getElementById('patientName').value = storedName;
+        if(storedMed) document.getElementById('medName').value = storedMed;
+        if(storedFile) document.getElementById('fileNo').value = storedFile;
+    };
+
+    let selections = { 
+        freq: '', freqIcon: '', 
+        food: '', foodIcon: '', 
+        timing: [], timingIcons: [], 
+        warning: [], warningIcons: [] 
+    };
+
+    const dictionary = {
+        ar: {
+            "Once daily": "مرة واحدة يومياً", "Twice daily": "مرتين يومياً", "3 Times daily": "ثلاث مرات يومياً", "4 Times daily": "أربع مرات يومياً",
+            "Before food": "قبل الأكل", "After food": "بعد الأكل", "With food": "مع الأكل",
+            "Morning": "صباحاً", "Evening": "مساءً", "Before Sleep": "قبل النوم", "After Waking": "بعد الاستيقاظ",
+            "May cause Allergy": "قد يسبب حساسية⚠️",
+            "lbl_pName": "اسم المريض / Patient Name", "lbl_fileNo": "رقم الملف / File No", 
+            "lbl_loc": "الموقع / Location", "lbl_date": "التاريخ / Date", 
+            "lbl_drug": "اسم الدواء / Drug Name", "lbl_inst": "التعليمات / Instructions"
+        },
+        ko: {
+            "Once daily": "하루 한 번", "Twice daily": "하루 두 번", "3 Times daily": "하루 세 번", "4 Times daily": "하루 네 번",
+            "Before food": "식전", "After food": "식후", "With food": "식사와 함께",
+            "Morning": "아침", "Evening": "저녁", "Before Sleep": "자기 전", "After Waking": "기상 후",
+            "May cause Allergy": "알레르기 유발 가능성 ⚠️",
+            "lbl_pName": "환자 이름 / Patient Name", "lbl_fileNo": "파일 번호 / File No", 
+            "lbl_loc": "위치 / Location", "lbl_date": "날짜 / Date", 
+            "lbl_drug": "약품명 / Drug Name", "lbl_inst": "복용 지시사항 / Instructions"
+        },
+        zh: {
+            "Once daily": "每日一次", "Twice daily": "每日两次", "3 Times daily": "每日三次", "4 Times daily": "每日四次",
+            "Before food": "饭前", "After food": "饭后", "With food": "随餐服用",
+            "Morning": "早上", "Evening": "晚上", "Before Sleep": "睡前", "After Waking": "醒后",
+            "May cause Allergy": "可能引起过敏 ⚠️",
+            "lbl_pName": "患者姓名 / Patient Name", "lbl_fileNo": "档案号 / File No", 
+            "lbl_loc": "位置 / Location", "lbl_date": "日期 / Date", 
+            "lbl_drug": "药品名称 / Drug Name", "lbl_inst": "用药说明 / Instructions"
+        },
+        ur: {
+            "Once daily": "دن میں ایک بار", "Twice daily": "دن میں دو بار", "3 Times daily": "دن میں تین بار", "4 Times daily": "دن میں چار بار",
+            "Before food": "کھانے سے پہلے", "After food": "کھانے کے بعد", "With food": "کھانے کے ساتھ",
+            "Morning": "صبح", "Evening": "شام", "Before Sleep": "سونے سے پہلے", "After Waking": "جاگنے کے بعد",
+            "May cause Allergy": "الرجی کا سبب بن سکتا ہے⚠️",
+            "lbl_pName": "مریض کا نام / Patient Name", "lbl_fileNo": "فائل نمبر / File No", 
+            "lbl_loc": "مقام / Location", "lbl_date": "تاریخ / Date", 
+            "lbl_drug": "دوا کا نام / Drug Name", "lbl_inst": "هدایات / Instructions"
+        },
+        id: {
+            "Once daily": "Sekali sehari", "Twice daily": "Dua kali sehari", "3 Times daily": "3 kali sehari", "4 Times daily": "4 kali sehari",
+            "Before food": "Sebelum makan", "After food": "Sesudah makan", "With food": "Dengan makanan",
+            "Morning": "Pagi hari", "Evening": "Malam hari", "Before Sleep": "Sebelum tidur", "After Waking": "Setelah bangun",
+            "May cause Allergy": "Dapat menyebabkan alergi ⚠️",
+            "lbl_pName": "Nama Pasien / Patient Name", "lbl_fileNo": "No. File / File No", 
+            "lbl_loc": "Lokasi / Location", "lbl_date": "Tanggal / Date", 
+            "lbl_drug": "Nama Obat / Drug Name", "lbl_inst": "Instruksi / Instructions"
+        }
+    };
+
+    function selectOnly(el, group, val, icon) {
+        Array.from(el.parentNode.children).forEach(btn => btn.classList.remove('active'));
+        el.classList.add('active');
+        selections[group] = val;
+        selections[group + 'Icon'] = icon;
+    }
+
+    function toggleBtn(el, val, icon) {
+        el.classList.toggle('active');
+        const isWarning = val === 'May cause Allergy';
+        const targetList = isWarning ? selections.warning : selections.timing;
+        const targetIcons = isWarning ? selections.warningIcons : selections.timingIcons;
+
+        if(el.classList.contains('active')) {
+            targetList.push(val);
+            targetIcons.push(icon);
+        } else {
+            const idx = targetList.indexOf(val);
+            if (idx > -1) {
+                targetList.splice(idx, 1);
+                targetIcons.splice(idx, 1);
+            }
+        }
+    }
+
+    function showModal() {
+        const lang = document.getElementById('langSelect').value;
+        const today = new Date().toLocaleDateString('en-GB');
+        
+        document.getElementById('pName').innerText = document.getElementById('patientName').value || "Guest Patient";
+        document.getElementById('dispFile').innerText = document.getElementById('fileNo').value || "N/A";
+        document.getElementById('mName').innerText = document.getElementById('medName').value || "Medication Name";
+        document.getElementById('dispDate').innerText = today;
+
+        ["pName", "fileNo", "loc", "date", "drug", "inst"].forEach(id => {
+            document.getElementById('lbl_' + id).innerText = dictionary[lang]['lbl_' + id];
+        });
+
+        const transDiv = document.getElementById('transInst');
+        transDiv.style.direction = (lang === 'ar' || lang === 'ur') ? 'rtl' : 'ltr';
+
+        let engParts = [];
+        if(selections.freq) engParts.push(selections.freq);
+        if(selections.timing.length > 0) engParts.push(selections.timing.join(' & '));
+        if(selections.food) engParts.push(`(${selections.food})`);
+
+        let transParts = [];
+        if(selections.freq) transParts.push(dictionary[lang][selections.freq]);
+        selections.timing.forEach(t => transParts.push(dictionary[lang][t]));
+        if(selections.food) transParts.push(dictionary[lang][selections.food]);
+        selections.warning.forEach(w => transParts.push(dictionary[lang][w]));
+
+        let allIcons = [];
+        if(selections.freqIcon) allIcons.push(selections.freqIcon);
+        allIcons = allIcons.concat(selections.timingIcons);
+        if(selections.foodIcon) allIcons.push(selections.foodIcon);
+        allIcons = allIcons.concat(selections.warningIcons);
+
+        document.getElementById('engInst').innerText = engParts.join(' ');
+        document.getElementById('transInst').innerText = transParts.join(' ، ');
+        document.getElementById('labelIcons').innerText = allIcons.join(' ');
+        
+        document.getElementById('modal').style.display = 'flex';
+    }
+
+    function hideModal() { document.getElementById('modal').style.display = 'none'; }
+    function updateTranslation() { showModal(); }
+</script>
+</body>
+</html>
